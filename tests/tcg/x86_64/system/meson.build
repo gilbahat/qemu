@@ -63,6 +63,9 @@ snp_cpu = 'max,x-sev-snp-guest=on'
 cvm_tests = {
   'tdx.c': {'cpu': tdx_cpu},
   'sev-snp.c': {'cpu': snp_cpu},
+  # I/O is relaxed: a handler with no GHCB cannot service it, and both the
+  # test's output and its exit are port I/O.  See the comment in sev-snp-vc.c.
+  'sev-snp-vc.c': {'cpu': snp_cpu + ',x-sev-snp-relax-io=on'},
 }
 
 foreach src, t: cvm_tests
