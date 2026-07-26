@@ -116,6 +116,7 @@ cvm_tests = {
   # Nothing boots here without it, which is what is being shown.
   'tdx-strict.c': {'cpu': tdx_cpu + ',x-tdx-sept=2',
                    'cflags': ['-DTDX_ACCEPT_BOOT']},
+  'tdx-attest.c': {'cpu': tdx_cpu},
 }
 
 foreach src, t: cvm_tests
