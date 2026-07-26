@@ -66,6 +66,9 @@ cvm_tests = {
   # I/O is relaxed: a handler with no GHCB cannot service it, and both the
   # test's output and its exit are port I/O.  See the comment in sev-snp-vc.c.
   'sev-snp-vc.c': {'cpu': snp_cpu + ',x-sev-snp-relax-io=on'},
+  # Drives the GHCB MSR protocol without arming reflection, so its own output
+  # still works; the protocol is what a guest needs before it can service #VC.
+  'sev-snp-ghcb.c': {'cpu': snp_cpu},
 }
 
 foreach src, t: cvm_tests
