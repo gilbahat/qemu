@@ -48,6 +48,28 @@ tests += {
   }
 }
 
+# Emulated TDX and SEV-SNP guest interfaces.
+#
+# boot.S leaves SSE disabled (CR4.OSFXSR clear), so anything the compiler
+# vectorises -- a struct initialiser is enough -- would #UD.
+cvm_cflags = cflags + ['-mgeneral-regs-only']
+
+# The emulated TDX guest interface is off unless asked for.
+tdx_cpu = 'max,x-tdx-guest=on'
+
+cvm_tests = {
+  'tdx.c': {'cpu': tdx_cpu},
+}
+
+foreach src, t: cvm_tests
+  tests += {
+    src: {
+      'cflags': cvm_cflags + t.get('cflags', []),
+      'qemu_args': ['-cpu', t['cpu']] + t.get('args', []) + qemu_def_args,
+    }
+  }
+endforeach
+
 if 'qemu-system-x86_64' in emulators
   tcg_tests += {
     'x86_64-softmmu': {
