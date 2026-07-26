@@ -116,7 +116,9 @@ cvm_tests = {
   # Nothing boots here without it, which is what is being shown.
   'tdx-strict.c': {'cpu': tdx_cpu + ',x-tdx-sept=2',
                    'cflags': ['-DTDX_ACCEPT_BOOT']},
-  'tdx-attest.c': {'cpu': tdx_cpu},
+  # sept=1 so the quote buffer genuinely has to be converted before the
+  # quoting service will look at it, which is the conformance point of GetQuote.
+  'tdx-attest.c': {'cpu': tdx_sept_cpu},
   # Attestation: the guest seals its own request with AES-256-GCM under a VMPCK
   # from the secrets page, so the emulator has to interoperate with an
   # independent implementation of the same construction.
