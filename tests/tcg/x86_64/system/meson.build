@@ -117,6 +117,10 @@ cvm_tests = {
   'tdx-strict.c': {'cpu': tdx_cpu + ',x-tdx-sept=2',
                    'cflags': ['-DTDX_ACCEPT_BOOT']},
   'tdx-attest.c': {'cpu': tdx_cpu},
+  # Attestation: the guest seals its own request with AES-256-GCM under a VMPCK
+  # from the secrets page, so the emulator has to interoperate with an
+  # independent implementation of the same construction.
+  'sev-snp-attest.c': {'cpu': snp_cpu + ',x-sev-snp-secrets-gpa=0x4000000'},
 }
 
 foreach src, t: cvm_tests
