@@ -80,6 +80,18 @@ cvm_tests = {
   # I/O is relaxed for the same reason as sev-snp-vc: PVALIDATE arms
   # reflection, and this test installs no handler.
   'sev-snp-rmp.c': {'cpu': snp_rmp_cpu},
+  # Same configuration, but this one builds its own C-bit page tables and so
+  # reaches the private side of the page-state check.  HLT is relaxed as well:
+  # boot.S halts on the way out, after main() has returned, and a #VC there
+  # would be reported by a handler whose job here is page faults.
+  'sev-snp-cbit.c': {'cpu': snp_rmp_cpu + ',x-sev-snp-relax-hlt=on'},
+  # Strict mode: guest RAM private, only the launch image validated.  Adopting
+  # the C-bit is wrong in any configuration where guest RAM is not private, and
+  # the guest has no way to tell, so only this test gets the C-bit bootstrap
+  # (boot.S is built as part of each test, so the -D selects it for this test
+  # only).  Nothing boots here without it, which is the result being checked.
+  'sev-snp-strict.c': {'cpu': snp_cpu + ',x-sev-snp-rmp=2,x-sev-snp-relax-io=on,x-sev-snp-relax-hlt=on',
+                       'cflags': ['-DSNP_CBIT_BOOT']},
 }
 
 foreach src, t: cvm_tests
