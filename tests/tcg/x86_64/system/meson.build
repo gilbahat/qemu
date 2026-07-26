@@ -69,6 +69,9 @@ cvm_tests = {
   # Drives the GHCB MSR protocol without arming reflection, so its own output
   # still works; the protocol is what a guest needs before it can service #VC.
   'sev-snp-ghcb.c': {'cpu': snp_cpu},
+  # Full strict I/O: the guest services its own port access through the GHCB,
+  # so the test's output is itself proof the NAE path works.
+  'sev-snp-nae.c': {'cpu': snp_cpu},
 }
 
 foreach src, t: cvm_tests
