@@ -57,8 +57,12 @@ cvm_cflags = cflags + ['-mgeneral-regs-only']
 # The emulated TDX guest interface is off unless asked for.
 tdx_cpu = 'max,x-tdx-guest=on'
 
+# Likewise the emulated SEV-SNP guest interface.
+snp_cpu = 'max,x-sev-snp-guest=on'
+
 cvm_tests = {
   'tdx.c': {'cpu': tdx_cpu},
+  'sev-snp.c': {'cpu': snp_cpu},
 }
 
 foreach src, t: cvm_tests
