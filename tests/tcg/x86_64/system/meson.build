@@ -92,6 +92,10 @@ cvm_tests = {
   # only).  Nothing boots here without it, which is the result being checked.
   'sev-snp-strict.c': {'cpu': snp_cpu + ',x-sev-snp-rmp=2,x-sev-snp-relax-io=on,x-sev-snp-relax-hlt=on',
                        'cflags': ['-DSNP_CBIT_BOOT']},
+  # Device DMA, driven through the edu device's DMA engine.  Needs page-state
+  # tracking, since that is what the filter consults; lazy keeps the test's own
+  # memory reachable while the one page under test is private.
+  'sev-snp-dma.c': {'cpu': snp_rmp_cpu, 'args': ['-device', 'edu']},
 }
 
 foreach src, t: cvm_tests
