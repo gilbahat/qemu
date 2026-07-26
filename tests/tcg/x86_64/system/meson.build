@@ -63,6 +63,9 @@ snp_cpu = 'max,x-sev-snp-guest=on'
 # SEV-SNP: rmp=1 is RMP-lite in lazy mode (pages shared until claimed).
 snp_rmp_cpu = snp_cpu + ',x-sev-snp-rmp=1,x-sev-snp-relax-io=on'
 
+# TDX: sept=1 is page state in lazy mode (pages start accepted).
+tdx_sept_cpu = tdx_cpu + ',x-tdx-sept=1'
+
 cvm_tests = {
   'tdx.c': {'cpu': tdx_cpu},
   'sev-snp.c': {'cpu': snp_cpu},
@@ -96,6 +99,23 @@ cvm_tests = {
   # tracking, since that is what the filter consults; lazy keeps the test's own
   # memory reachable while the one page under test is private.
   'sev-snp-dma.c': {'cpu': snp_rmp_cpu, 'args': ['-device', 'edu']},
+  # Page state in lazy mode: pages start accepted, so the test's own memory
+  # keeps working while the pages under test are converted.  I/O is relaxed
+  # because the first TDCALL arms reflection and this test's #VE handler is
+  # for EPT violations, not for servicing I/O.
+  'tdx-sept.c': {'cpu': tdx_sept_cpu},
+  # Device DMA: the SHARED alias is necessary but not sufficient, so the filter
+  # also asks whether the page was ever converted.  edu clamps DMA addresses to
+  # its dma_mask, which defaults to 28 bits and would strip the SHARED alias
+  # before the filter ever saw it.
+  'tdx-dma.c': {'cpu': tdx_sept_cpu,
+                'args': ['-device', 'edu,dma_mask=0xffffffffffff']},
+  # Strict mode: guest RAM private and pending, only the launch image accepted.
+  # Accepting .bss is wrong wherever guest memory is not pending, and a TD
+  # cannot tell which it is in, so only this test gets the accept bootstrap.
+  # Nothing boots here without it, which is what is being shown.
+  'tdx-strict.c': {'cpu': tdx_cpu + ',x-tdx-sept=2',
+                   'cflags': ['-DTDX_ACCEPT_BOOT']},
 }
 
 foreach src, t: cvm_tests
