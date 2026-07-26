@@ -60,6 +60,9 @@ tdx_cpu = 'max,x-tdx-guest=on'
 # Likewise the emulated SEV-SNP guest interface.
 snp_cpu = 'max,x-sev-snp-guest=on'
 
+# SEV-SNP: rmp=1 is RMP-lite in lazy mode (pages shared until claimed).
+snp_rmp_cpu = snp_cpu + ',x-sev-snp-rmp=1,x-sev-snp-relax-io=on'
+
 cvm_tests = {
   'tdx.c': {'cpu': tdx_cpu},
   'sev-snp.c': {'cpu': snp_cpu},
@@ -72,6 +75,11 @@ cvm_tests = {
   # Full strict I/O: the guest services its own port access through the GHCB,
   # so the test's output is itself proof the NAE path works.
   'sev-snp-nae.c': {'cpu': snp_cpu},
+  # RMP-lite in lazy mode: pages are shared until claimed, so the test's own
+  # code and stack keep working while the page it claims is tracked for real.
+  # I/O is relaxed for the same reason as sev-snp-vc: PVALIDATE arms
+  # reflection, and this test installs no handler.
+  'sev-snp-rmp.c': {'cpu': snp_rmp_cpu},
 }
 
 foreach src, t: cvm_tests
