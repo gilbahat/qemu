@@ -95,7 +95,6 @@
 #include "qemu/guest-random.h"
 #include "hw/watchdog/sbsa_gwdt.h"
 
-#include <linux/kvm.h>
 
 static GlobalProperty arm_virt_compat_defaults[] = {
     { TYPE_VIRTIO_IOMMU_PCI, "aw-bits", "48" },
@@ -4136,12 +4135,12 @@ virt_machine_get_hotplug_handler(MachineState *machine, DeviceState *dev)
 static int virt_kvm_type(MachineState *ms, const char *type_str)
 {
     VirtMachineState *vms = VIRT_MACHINE(ms);
-    int vm_type = ms->cgs ? KVM_VM_TYPE_ARM_REALM : KVM_VM_TYPE_ARM_NORMAL;
+    int vm_type = kvm_arm_vm_type(ms);
     int max_vm_pa_size, requested_pa_size;
     int rme_reserve_bit = 0;
     bool fixed_ipa;
 
-    if (vm_type == KVM_VM_TYPE_ARM_REALM) {
+    if (vm_type) {
         /*
          * With RME, the upper GPA bit differentiates Realm from NS memory.
          * Reserve the upper bit to ensure that highmem devices will fit.
