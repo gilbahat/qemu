@@ -75,10 +75,7 @@ memfd_backend_memory_alloc(HostMemoryBackend *backend, Error **errp)
         }
 
 #ifdef CONFIG_KVM_TARGETS
-        fd = kvm_create_guest_memfd(backend->size,
-                                    GUEST_MEMFD_FLAG_MMAP |
-                                    GUEST_MEMFD_FLAG_INIT_SHARED,
-                                    errp);
+        fd = kvm_create_guest_memfd(backend->size, errp);
 #else
         error_setg(errp, "guest-memfd=on requires KVM which is not enabled");
         fd = -ENOSYS;
