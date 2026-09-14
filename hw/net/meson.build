@@ -74,3 +74,5 @@ endif
 system_ss.add(when: 'CONFIG_RASPI', if_true: files('bcm2838_genet.c'))
 
 subdir('can')
+
+system_ss.add(when: 'CONFIG_ENA', if_true: files('ena.c'))
