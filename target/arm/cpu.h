@@ -1075,11 +1075,11 @@ struct ArchCPU {
     OnOffAuto kvm_steal_time;
 
     /*
-     * Emulated Arm CCA guest interface (TCG only).  Unrelated to KVM RME,
+     * Emulated Arm CCA guest interface (TCG and HVF).  Unrelated to KVM RME,
      * which is the host side of a real Realm (MachineState::cgs).
      */
     bool cca_guest;
-    uint8_t cca_ipa_bits;
+    uint8_t cca_ipa_bits;   /* ARM_CCA_DEFAULT_IPA_BITS unless set */
     uint8_t cca_ripas;
     uint8_t cca_dma;
 
