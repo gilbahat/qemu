@@ -1364,26 +1364,26 @@ static uint64_t tdx_vmcall_io(CPUX86State *env)
 
         switch (size) {
         case 1:
-            val = helper_inb(env, port);
+            val = HELPER(inb)(env, port);
             break;
         case 2:
-            val = helper_inw(env, port);
+            val = HELPER(inw)(env, port);
             break;
         default:
-            val = helper_inl(env, port);
+            val = HELPER(inl)(env, port);
             break;
         }
         env->regs[R_R11] = val;
     } else {
         switch (size) {
         case 1:
-            helper_outb(env, port, data);
+            HELPER(outb)(env, port, data);
             break;
         case 2:
-            helper_outw(env, port, data);
+            HELPER(outw)(env, port, data);
             break;
         default:
-            helper_outl(env, port, data);
+            HELPER(outl)(env, port, data);
             break;
         }
     }
@@ -1486,9 +1486,9 @@ static uint64_t tdx_vmcall_msr(CPUX86State *env, bool write)
         val = env->regs[R_R13];
         env->regs[R_EAX] = (uint32_t)val;
         env->regs[R_EDX] = (uint32_t)(val >> 32);
-        helper_wrmsr(env);
+        HELPER(wrmsr)(env);
     } else {
-        helper_rdmsr(env);
+        HELPER(rdmsr)(env);
         val = ((uint64_t)(uint32_t)env->regs[R_EDX] << 32) |
               (uint32_t)env->regs[R_EAX];
     }
@@ -1556,7 +1556,7 @@ static void tdx_vp_vmcall(CPUX86State *env, int next_eip_addend)
         env->regs[R_EAX] = TDX_SUCCESS;
         env->regs[R_R10] = TDVMCALL_SUCCESS;
         env->eip += next_eip_addend;
-        helper_hlt(env);
+        HELPER(hlt)(env);
         /* not reached */
 
     default:
@@ -1853,7 +1853,7 @@ static bool tdx_ve_enabled(CPUX86State *env, uint32_t class)
 }
 
 /* HLT reflection: exit qualification bit 0 mirrors RFLAGS.IF. */
-void helper_tdx_ve_hlt(CPUX86State *env, uint32_t instr_len)
+void HELPER(tdx_ve_hlt)(CPUX86State *env, uint32_t instr_len)
 {
     if (!tdx_ve_enabled(env, TDX_VE_HLT)) {
         return;
@@ -1909,7 +1909,7 @@ void tdx_mmio_check(CPUX86State *env, hwaddr paddr, MMUAccessType access_type,
  * Port I/O reflection.  The exit qualification is built at translate time,
  * where the access size, direction, string form and REP prefix are known.
  */
-void helper_tdx_ve_io(CPUX86State *env, uint32_t port, uint32_t qual,
+void HELPER(tdx_ve_io)(CPUX86State *env, uint32_t port, uint32_t qual,
                       uint32_t instr_len)
 {
     if (!tdx_ve_enabled(env, TDX_VE_IO)) {
@@ -1948,7 +1948,7 @@ static bool tdx_msr_is_native(uint32_t idx)
     }
 }
 
-void helper_tdx_ve_msr(CPUX86State *env, uint32_t is_write, uint32_t instr_len)
+void HELPER(tdx_ve_msr)(CPUX86State *env, uint32_t is_write, uint32_t instr_len)
 {
     uint32_t idx = (uint32_t)env->regs[R_ECX];
 
@@ -1966,7 +1966,7 @@ void helper_tdx_ve_msr(CPUX86State *env, uint32_t is_write, uint32_t instr_len)
  * discover it is running in a TD, nor to find the TDCALL interface with which
  * to service the #VE.
  */
-void helper_tdx_ve_cpuid(CPUX86State *env, uint32_t instr_len)
+void HELPER(tdx_ve_cpuid)(CPUX86State *env, uint32_t instr_len)
 {
     uint32_t leaf = (uint32_t)env->regs[R_EAX];
 
@@ -1977,7 +1977,7 @@ void helper_tdx_ve_cpuid(CPUX86State *env, uint32_t instr_len)
     tdx_raise_ve(env, TDX_EXIT_REASON_CPUID, leaf, 0, 0, instr_len, 0, GETPC());
 }
 
-void helper_tdcall(CPUX86State *env, int next_eip_addend)
+void HELPER(tdcall)(CPUX86State *env, int next_eip_addend)
 {
     uint64_t leaf = env->regs[R_EAX];
     TdxTcgState *td = tdx_get_state();
