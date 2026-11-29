@@ -102,6 +102,9 @@
 #define GHCB_OFF_SW_EXITINFO2           0x3a0
 #define GHCB_OFF_SW_SCRATCH             0x3a8
 #define GHCB_OFF_VALID_BITMAP           0x3f0
+/* The shared buffer: where SW_SCRATCH must point for MMIO NAE data. */
+#define GHCB_OFF_SHARED_BUFFER          0x800
+#define GHCB_SHARED_BUFFER_SIZE         0x7f0
 #define GHCB_OFF_PROTOCOL_VERSION       0xffa
 #define GHCB_OFF_USAGE                  0xffc
 #define GHCB_SIZE                       0x1000
@@ -136,6 +139,8 @@
  * 0x30 to the end, which is everything after the tag, sequence number and the
  * reserved field that follows them.
  */
+#define SVM_EXIT_MMIO_READ              0x80000001
+#define SVM_EXIT_MMIO_WRITE             0x80000002
 #define SVM_EXIT_SNP_GUEST_REQUEST      0x80000011
 #define SVM_EXIT_SNP_EXT_GUEST_REQUEST  0x80000012
 
@@ -245,5 +250,11 @@ void snp_rmp_fault(CPUX86State *env, SnpRmpResult res, hwaddr gpa, bool priv,
  * TCG realize so the section exists before an incoming migration needs it.
  */
 void snp_tcg_init(void);
+
+/*
+ * True while x-sev-snp-firmware-blind hides SNP from the CPUID instruction and
+ * SEV_STATUS: set, and the guest has not yet issued its first PVALIDATE.
+ */
+bool snp_hidden_from_firmware(CPUX86State *env);
 
 #endif /* I386_TCG_SYSTEM_SNP_H */
