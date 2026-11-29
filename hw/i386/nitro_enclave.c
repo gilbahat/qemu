@@ -11,6 +11,7 @@
 #include "qemu/osdep.h"
 #include "qemu/error-report.h"
 #include "qapi/error.h"
+#include "qapi/qapi-builtin-type-infos.h"
 #include "qom/object_interfaces.h"
 
 #include "chardev/char.h"
@@ -418,6 +419,7 @@ static void nitro_enclave_class_init(ObjectClass *oc, const void *data)
                                           "to 'vsock')");
 
     object_class_property_add(oc, NITRO_ENCLAVE_VSOCK_CID, "uint32",
+                              &uint32_type_info,
                               nitro_enclave_get_vsock_cid,
                               nitro_enclave_set_vsock_cid, NULL, NULL);
     object_class_property_set_description(oc, NITRO_ENCLAVE_VSOCK_CID,
