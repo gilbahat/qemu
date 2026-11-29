@@ -2588,6 +2588,15 @@ struct ArchCPU {
      * #VC on all of them and there is no working baseline to preserve.
      */
     bool sev_snp_guest;
+    /*
+     * x-sev-snp-firmware-blind: report no SEV through the CPUID instruction
+     * and SEV_STATUS until the guest's first PVALIDATE, so an unmodified,
+     * non-SNP UEFI firmware boots and the payload it loads takes over as an
+     * SNP guest after ExitBootServices -- which is the state a cloud SNP
+     * firmware leaves an EFI application in.  The GHCB protocol answers
+     * truthfully throughout.
+     */
+    bool sev_snp_firmware_blind;
     bool sev_snp_relax_io;
     bool sev_snp_relax_msr;
     bool sev_snp_relax_cpuid;

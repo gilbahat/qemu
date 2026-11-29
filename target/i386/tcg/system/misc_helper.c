@@ -376,7 +376,8 @@ void helper_rdmsr(CPUX86State *env)
         break;
     case MSR_AMD64_SEV:
         /* SEV | SEV-ES | SEV-SNP.  Zero for a non-SNP guest, as before. */
-        val = env_archcpu(env)->sev_snp_guest
+        val = env_archcpu(env)->sev_snp_guest &&
+              !snp_hidden_from_firmware(env)
               ? (MSR_AMD64_SEV_ENABLED | MSR_AMD64_SEV_ES_ENABLED |
                  MSR_AMD64_SEV_SNP_ENABLED)
               : 0;
