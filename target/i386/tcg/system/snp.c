@@ -49,6 +49,15 @@ typedef struct SnpTcgState {
     bool vc_armed;
 
     /*
+     * Has the guest executed VMGEXIT?  A firmware kept blind
+     * (x-sev-snp-firmware-blind) never does, so the first one is the
+     * SNP-aware payload announcing itself -- and from then it sees SEV_STATUS
+     * and CPUID as they are, as it would on hardware, where it reads
+     * SEV_STATUS before anything else to learn what it is running on.
+     */
+    bool spoke_ghcb;
+
+    /*
      * RMP-lite.  Only pages whose state differs from the mode default are
      * stored, so there is nothing to size against RAM, nothing to grow on
      * hotplug, and the launch image can be identified lazily.  Keys are page
@@ -256,6 +265,14 @@ void snp_tcg_init(void)
     snp_get_state();
 }
 
+bool snp_hidden_from_firmware(CPUX86State *env)
+{
+    X86CPU *cpu = env_archcpu(env);
+
+    return cpu->sev_snp_guest && cpu->sev_snp_firmware_blind &&
+           !snp_get_state()->vc_armed && !snp_get_state()->spoke_ghcb;
+}
+
 /* Is this #VC class enabled, and has the SNP-aware payload taken over yet? */
 static bool snp_vc_enabled(CPUX86State *env, uint32_t class)
 {
@@ -431,6 +448,15 @@ static SnpPageState snp_rmp_default(CPUX86State *env, hwaddr gpa)
         return SNP_PAGE_SHARED;
     }
     /*
+     * x-sev-snp-firmware-blind models a payload loaded by a cloud's SNP
+     * firmware, which validated all of guest RAM before handing over (no
+     * unaccepted memory).  So under STRICT every RAM page starts private and
+     * validated, and the payload's job is only to share what it shares.
+     */
+    if (cpu->sev_snp_firmware_blind) {
+        return SNP_PAGE_PRIVATE_VALIDATED;
+    }
+    /*
      * Two oracles, as on the TDX side: rom_ptr() for images the loader placed
      * as ROMs, and the launch-image registry for the -kernel paths that publish
      * through fw_cfg and let a DMA option ROM copy them in.
@@ -477,8 +503,15 @@ static void snp_rmp_set(CPUX86State *env, hwaddr gpa, SnpPageState st)
 
 bool snp_rmp_enabled(CPUX86State *env)
 {
-    return env_archcpu(env)->sev_snp_guest &&
-           env_archcpu(env)->sev_snp_rmp != SNP_RMP_OFF;
+    /*
+     * Not while the firmware is kept blind: it runs without the C-bit, as
+     * the plain firmware it is, and only the payload that arms SNP is held
+     * to the RMP.
+     */
+    X86CPU *cpu = env_archcpu(env);
+
+    return cpu->sev_snp_guest && cpu->sev_snp_rmp != SNP_RMP_OFF &&
+           !(cpu->sev_snp_firmware_blind && !snp_get_state()->vc_armed);
 }
 
 bool snp_rmp_gpa_is_shared(CPUX86State *env, hwaddr gpa)
@@ -1307,6 +1340,71 @@ static uint64_t ghcb_nae_guest_request(GhcbCtx *c, CPUX86State *env)
     return GHCB_EXITINFO2_OK;
 }
 
+/*
+ * NAE: MMIO read and write.  SW_EXITINFO1 is the device GPA, SW_EXITINFO2 the
+ * length, and SW_SCRATCH the GPA of the data, which must lie inside this
+ * GHCB's own shared buffer: a hypervisor writes nowhere else in guest memory
+ * on the guest's behalf.  This is how an SEV-ES/SNP guest reaches device
+ * registers without the hypervisor decoding its instructions -- which it could
+ * not do on hardware, the instruction bytes being encrypted.
+ *
+ * Device memory only.  A GPA backed by RAM is refused, as it would be on
+ * hardware: the hypervisor emulates devices, and private RAM is not its to
+ * read.
+ */
+static uint64_t ghcb_nae_mmio(GhcbCtx *c, bool is_write)
+{
+    uint64_t gpa = ghcb_get(c, GHCB_OFF_SW_EXITINFO1);
+    uint64_t len = ghcb_get(c, GHCB_OFF_SW_EXITINFO2);
+    uint64_t scratch = ghcb_get(c, GHCB_OFF_SW_SCRATCH);
+    uint64_t buf_lo = c->base + GHCB_OFF_SHARED_BUFFER;
+    uint8_t data[8];
+    MemoryRegion *mr;
+    hwaddr xlat, xlen = len;
+
+    if (!ghcb_is_valid(c, GHCB_OFF_SW_EXITINFO1) ||
+        !ghcb_is_valid(c, GHCB_OFF_SW_EXITINFO2) ||
+        !ghcb_is_valid(c, GHCB_OFF_SW_SCRATCH)) {
+        return GHCB_EXITINFO2_INVALID;
+    }
+    if (len == 0 || len > sizeof(data) || scratch < buf_lo ||
+        scratch + len > buf_lo + GHCB_SHARED_BUFFER_SIZE) {
+        qemu_log_mask(LOG_GUEST_ERROR,
+                      "sev-snp: MMIO NAE with length %" PRIu64 " or scratch "
+                      "0x%" PRIx64 " outside the GHCB shared buffer\n",
+                      len, scratch);
+        return GHCB_EXITINFO2_INVALID;
+    }
+    gpa &= ~snp_cbit_mask(c->env);
+
+    RCU_READ_LOCK_GUARD();
+    mr = address_space_translate(&address_space_memory, gpa, &xlat, &xlen,
+                                 is_write, MEMTXATTRS_UNSPECIFIED);
+    if (memory_region_is_ram(mr) || xlen < len) {
+        qemu_log_mask(LOG_GUEST_ERROR,
+                      "sev-snp: MMIO NAE names 0x%" PRIx64 ", which is not "
+                      "device memory\n", gpa);
+        return GHCB_EXITINFO2_INVALID;
+    }
+
+    if (is_write) {
+        if (!ghcb_read(c, scratch - c->base, data, len) ||
+            address_space_write(&address_space_memory, gpa,
+                                MEMTXATTRS_UNSPECIFIED, data, len)
+                != MEMTX_OK) {
+            return GHCB_EXITINFO2_INVALID;
+        }
+    } else {
+        if (address_space_read(&address_space_memory, gpa,
+                               MEMTXATTRS_UNSPECIFIED, data, len)
+                != MEMTX_OK ||
+            !ghcb_write(c, scratch - c->base, data, len)) {
+            return GHCB_EXITINFO2_INVALID;
+        }
+    }
+    return GHCB_EXITINFO2_OK;
+}
+
 static void snp_ghcb_page_protocol(CPUX86State *env, int next_eip_addend)
 {
     GhcbCtx c;
@@ -1334,6 +1432,12 @@ static void snp_ghcb_page_protocol(CPUX86State *env, int next_eip_addend)
         break;
     case SVM_EXIT_MSR:
         status = ghcb_nae_msr(&c);
+        break;
+    case SVM_EXIT_MMIO_READ:
+        status = ghcb_nae_mmio(&c, false);
+        break;
+    case SVM_EXIT_MMIO_WRITE:
+        status = ghcb_nae_mmio(&c, true);
         break;
     case SVM_EXIT_SNP_GUEST_REQUEST:
         status = ghcb_nae_guest_request(&c, env);
@@ -1383,6 +1487,8 @@ static void snp_ghcb_page_protocol(CPUX86State *env, int next_eip_addend)
 void helper_vmgexit(CPUX86State *env, int next_eip_addend)
 {
     uint64_t gpa;
+
+    snp_get_state()->spoke_ghcb = true;
 
     if (snp_msr_is_request(env->snp_ghcb_msr)) {
         snp_ghcb_msr_protocol(env);

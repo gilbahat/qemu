@@ -24,6 +24,9 @@
 #include "exec/helper-proto.h"
 #include "exec/cputlb.h"
 #include "helper-tcg.h"
+#ifndef CONFIG_USER_ONLY
+#include "tcg/system/snp.h"
+#endif
 
 /*
  * NOTE: the translator must set DisasContext.cc_op to CC_OP_EFLAGS
@@ -56,6 +59,13 @@ void HELPER(cpuid)(CPUX86State *env)
 
     cpu_x86_cpuid(env, (uint32_t)env->regs[R_EAX], (uint32_t)env->regs[R_ECX],
                   &eax, &ebx, &ecx, &edx);
+#ifndef CONFIG_USER_ONLY
+    /* The instruction only; the GHCB's CPUID request is answered in full. */
+    if ((uint32_t)env->regs[R_EAX] == 0x8000001F &&
+        snp_hidden_from_firmware(env)) {
+        eax = ebx = ecx = edx = 0;
+    }
+#endif
     env->regs[R_EAX] = eax;
     env->regs[R_EBX] = ebx;
     env->regs[R_ECX] = ecx;
