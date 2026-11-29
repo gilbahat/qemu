@@ -18,6 +18,7 @@
 #include "qemu/module.h"
 #include "qapi/error.h"
 #include "qapi/visitor.h"
+#include "qapi/qapi-builtin-type-infos.h"
 #include "hw/core/qdev-properties.h"
 #include "hw/acpi/tpm.h"
 #include "hw/core/sysbus.h"
@@ -194,7 +195,7 @@ static void tpm_crb_sysbus_realizefn(DeviceState *dev, Error **errp)
 
 static void tpm_crb_sysbus_initfn(Object *obj)
 {
-    object_property_add(obj, "ctrl-area-addr", "uint64",
+    object_property_add(obj, "ctrl-area-addr", "uint64", &uint64_type_info,
                         tpm_crb_sysbus_get_ctrl_area, NULL, NULL, NULL);
 }
 

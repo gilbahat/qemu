@@ -4617,6 +4617,7 @@ static void virt_machine_class_init(ObjectClass *oc, const void *data)
                                           "Valid values are auto, gicv2m, its and off");
 
     object_class_property_add(oc, "dtb-randomness", "OnOffAuto",
+                              &OnOffAuto_type_info,
                               virt_get_dtb_randomness, virt_set_dtb_randomness,
                               NULL, NULL);
     object_class_property_set_description(oc, "dtb-randomness",
@@ -4624,6 +4625,7 @@ static void virt_machine_class_init(ObjectClass *oc, const void *data)
                                           "non-deterministic dtb nodes to guest");
 
     object_class_property_add(oc, "dtb-kaslr-seed", "OnOffAuto",
+                              &OnOffAuto_type_info,
                               virt_get_dtb_randomness, virt_set_dtb_randomness,
                               NULL, NULL);
     object_class_property_set_description(oc, "dtb-kaslr-seed",
