@@ -337,7 +337,7 @@ static G_NORETURN void snp_raise_vc(CPUX86State *env, uint64_t exit_code,
  * intercept encoding, which the translator already assembles for the nested-SVM
  * path -- so it is passed through unchanged rather than rebuilt.
  */
-void helper_snp_vc_io(CPUX86State *env, uint32_t port, uint32_t svm_flags)
+void HELPER(snp_vc_io)(CPUX86State *env, uint32_t port, uint32_t svm_flags)
 {
     if (!snp_vc_enabled(env, SNP_VC_IO)) {
         return;
@@ -374,7 +374,7 @@ static bool snp_msr_is_native(uint32_t idx)
     }
 }
 
-void helper_snp_vc_msr(CPUX86State *env, uint32_t is_write)
+void HELPER(snp_vc_msr)(CPUX86State *env, uint32_t is_write)
 {
     uint32_t idx = (uint32_t)env->regs[R_ECX];
 
@@ -398,7 +398,7 @@ void helper_snp_vc_msr(CPUX86State *env, uint32_t is_write)
  * discovery possible; it made a guest that never learned to do it look like it
  * worked.
  */
-void helper_snp_vc_cpuid(CPUX86State *env)
+void HELPER(snp_vc_cpuid)(CPUX86State *env)
 {
     if (!snp_vc_enabled(env, SNP_VC_CPUID)) {
         return;
@@ -406,7 +406,7 @@ void helper_snp_vc_cpuid(CPUX86State *env)
     snp_raise_vc(env, SVM_EXIT_CPUID, GETPC());
 }
 
-void helper_snp_vc_hlt(CPUX86State *env)
+void HELPER(snp_vc_hlt)(CPUX86State *env)
 {
     if (!snp_vc_enabled(env, SNP_VC_HLT)) {
         return;
@@ -604,7 +604,7 @@ static bool snp_rmp_psc(CPUX86State *env, hwaddr gpa, uint64_t op)
  *
  * It also arms #VC reflection, on the first execution: see SnpTcgState.
  */
-void helper_pvalidate(CPUX86State *env)
+void HELPER(pvalidate)(CPUX86State *env)
 {
     SnpTcgState *st = snp_get_state();
     CPUState *cs = env_cpu(env);
@@ -955,9 +955,9 @@ static uint64_t ghcb_nae_ioio(GhcbCtx *c)
     }
 
     if (is_in) {
-        uint64_t val = size == 1 ? helper_inb(env, port)
-                     : size == 2 ? helper_inw(env, port)
-                                 : helper_inl(env, port);
+        uint64_t val = size == 1 ? HELPER(inb)(env, port)
+                     : size == 2 ? HELPER(inw)(env, port)
+                                 : HELPER(inl)(env, port);
         ghcb_set(c, GHCB_OFF_RAX, val);
     } else {
         uint32_t val;
@@ -967,11 +967,11 @@ static uint64_t ghcb_nae_ioio(GhcbCtx *c)
         }
         val = ghcb_get(c, GHCB_OFF_RAX);
         if (size == 1) {
-            helper_outb(env, port, val);
+            HELPER(outb)(env, port, val);
         } else if (size == 2) {
-            helper_outw(env, port, val);
+            HELPER(outw)(env, port, val);
         } else {
-            helper_outl(env, port, val);
+            HELPER(outl)(env, port, val);
         }
     }
     return GHCB_EXITINFO2_OK;
@@ -1015,9 +1015,9 @@ static uint64_t ghcb_nae_msr(GhcbCtx *c)
     if (is_write) {
         env->regs[R_EAX] = (uint32_t)ghcb_get(c, GHCB_OFF_RAX);
         env->regs[R_EDX] = (uint32_t)ghcb_get(c, GHCB_OFF_RDX);
-        helper_wrmsr(env);
+        HELPER(wrmsr)(env);
     } else {
-        helper_rdmsr(env);
+        HELPER(rdmsr)(env);
     }
 
     if (!is_write) {
@@ -1457,7 +1457,7 @@ static void snp_ghcb_page_protocol(CPUX86State *env, int next_eip_addend)
         ghcb_end(&c, GHCB_EXITINFO2_OK);
         /* Halt on the guest's behalf, past the VMGEXIT. */
         env->eip += next_eip_addend;
-        helper_hlt(env);
+        HELPER(hlt)(env);
         /* not reached */
     default:
         qemu_log_mask(LOG_UNIMP,
@@ -1484,7 +1484,7 @@ static void snp_ghcb_page_protocol(CPUX86State *env, int next_eip_addend)
  * so a guest that never learned to write the address livelocks -- and does so
  * with no console, because the console is what it was trying to reach.
  */
-void helper_vmgexit(CPUX86State *env, int next_eip_addend)
+void HELPER(vmgexit)(CPUX86State *env, int next_eip_addend)
 {
     uint64_t gpa;
 
