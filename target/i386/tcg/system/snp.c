@@ -1530,6 +1530,11 @@ void snp_tcg_init(void)
 {
 }
 
+bool snp_hidden_from_firmware(CPUX86State *env)
+{
+    return false;
+}
+
 bool snp_rmp_enabled(CPUX86State *env)
 {
     return false;
