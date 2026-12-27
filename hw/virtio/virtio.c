@@ -2570,8 +2570,9 @@ void virtio_queue_set_vector(VirtIODevice *vdev, int n, uint16_t vector)
     }
 }
 
-VirtQueue *virtio_add_queue(VirtIODevice *vdev, int queue_size,
-                            VirtIOHandleOutput handle_output)
+static VirtQueue *virtio_do_add_queue(VirtIODevice *vdev, int queue_size,
+                                      int queue_size_max,
+                                      VirtIOHandleOutput handle_output)
 {
     int i;
 
@@ -2580,8 +2581,9 @@ VirtQueue *virtio_add_queue(VirtIODevice *vdev, int queue_size,
             break;
     }
 
-    if (i == VIRTIO_QUEUE_MAX || queue_size > VIRTQUEUE_MAX_SIZE)
+    if (i == VIRTIO_QUEUE_MAX || queue_size > queue_size_max) {
         abort();
+    }
 
     BusState *qbus = qdev_get_parent_bus(DEVICE(vdev));
     if (qbus && qbus->parent &&
@@ -2601,6 +2603,20 @@ VirtQueue *virtio_add_queue(VirtIODevice *vdev, int queue_size,
     vdev->vq[i].used_elems = g_new0(VirtQueueElement, queue_size);
 
     return &vdev->vq[i];
+}
+
+VirtQueue *virtio_add_queue(VirtIODevice *vdev, int queue_size,
+                            VirtIOHandleOutput handle_output)
+{
+    return virtio_do_add_queue(vdev, queue_size, VIRTQUEUE_MAX_SIZE,
+                               handle_output);
+}
+
+VirtQueue *virtio_add_deep_queue(VirtIODevice *vdev, int queue_size,
+                                 VirtIOHandleOutput handle_output)
+{
+    return virtio_do_add_queue(vdev, queue_size, VIRTQUEUE_DEEP_MAX_SIZE,
+                               handle_output);
 }
 
 void virtio_delete_queue(VirtQueue *vq)

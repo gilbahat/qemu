@@ -305,6 +305,29 @@ typedef void (*VirtIOHandleOutput)(VirtIODevice *, VirtQueue *);
 VirtQueue *virtio_add_queue(VirtIODevice *vdev, int queue_size,
                             VirtIOHandleOutput handle_output);
 
+/*
+ * The most entries a split virtqueue can have: ring indices are 16 bits wide,
+ * and the size is a power of two.
+ */
+#define VIRTQUEUE_DEEP_MAX_SIZE 32768
+
+/**
+ * virtio_add_deep_queue: add a queue of more than VIRTQUEUE_MAX_SIZE entries
+ * @vdev: the device
+ * @queue_size: entries, at most VIRTQUEUE_DEEP_MAX_SIZE
+ * @handle_output: called when the guest kicks the queue
+ *
+ * VIRTQUEUE_MAX_SIZE bounds two things: the entries of a ring, and the
+ * segments of one request. This lifts the first only. A request of more than
+ * VIRTQUEUE_MAX_SIZE segments still puts the device in the error state, so a
+ * device that uses this must tell its guest a lower limit, as virtio-scsi does
+ * in seg_max. It is for models of hardware whose rings are that deep, and for
+ * legacy or PCI transports: virtio_queue_set_num() does not let a guest choose
+ * a size above VIRTQUEUE_MAX_SIZE.
+ */
+VirtQueue *virtio_add_deep_queue(VirtIODevice *vdev, int queue_size,
+                                 VirtIOHandleOutput handle_output);
+
 void virtio_del_queue(VirtIODevice *vdev, int n);
 
 void virtio_delete_queue(VirtQueue *vq);
