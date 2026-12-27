@@ -76,6 +76,11 @@ struct SCSIDeviceClass {
     SCSIRequest *(*alloc_req)(SCSIDevice *s, uint32_t tag, uint32_t lun,
                               uint8_t *buf, void *hba_private);
     void (*unit_attention_reported)(SCSIDevice *s);
+    /*
+     * The device answers REPORT LUNS and REQUEST SENSE for its own LUN itself,
+     * through alloc_req, instead of leaving them to the bus.
+     */
+    bool own_target_commands;
 };
 
 struct SCSIDevice

@@ -884,8 +884,9 @@ SCSIRequest *scsi_req_new(SCSIDevice *d, uint32_t tag, uint32_t lun,
         trace_scsi_req_parse_bad(d->id, lun, tag, buf[0]);
         goto invalid_opcode;
     } else if (lun != d->lun ||
-               buf[0] == REPORT_LUNS ||
-               (buf[0] == REQUEST_SENSE && d->sense_len)) {
+               (!sc->own_target_commands &&
+                (buf[0] == REPORT_LUNS ||
+                 (buf[0] == REQUEST_SENSE && d->sense_len)))) {
         ops = &reqops_target_command;
     } else {
         ops = NULL;

@@ -74,13 +74,21 @@ static inline int virtio_scsi_get_lun(uint8_t *lun)
 
 static inline SCSIDevice *virtio_scsi_device_get(VirtIOSCSI *s, uint8_t *lun)
 {
+    SCSIDevice *d;
+
     if (lun[0] != 1) {
         return NULL;
     }
     if (lun[2] != 0 && !(lun[2] >= 0x40 && lun[2] < 0x80)) {
         return NULL;
     }
-    return scsi_device_get(&s->bus, 0, lun[1], virtio_scsi_get_lun(lun));
+    d = scsi_device_get(&s->bus, 0, lun[1], virtio_scsi_get_lun(lun));
+    if (d && VIRTIO_SCSI_COMMON(s)->exact_lun &&
+        d->lun != virtio_scsi_get_lun(lun)) {
+        object_unref(OBJECT(d));
+        return NULL;
+    }
+    return d;
 }
 
 static void virtio_scsi_init_req(VirtIOSCSI *s, VirtQueue *vq, VirtIOSCSIReq *req)
@@ -854,6 +862,31 @@ static void virtio_scsi_fail_cmd_req(VirtIOSCSIReq *req)
     virtio_scsi_complete_cmd_req(req);
 }
 
+/*
+ * With clip_answers, a command that reads anything but blocks gets the guest's
+ * buffer for its allocation length if that is the shorter one.
+ */
+static void virtio_scsi_clip_answer(VirtIOSCSIReq *req)
+{
+    SCSIRequest *sreq = req->sreq;
+
+    if (sreq->cmd.mode != SCSI_XFER_FROM_DEV || req->mode != sreq->cmd.mode ||
+        sreq->cmd.xfer <= req->qsgl.size) {
+        return;
+    }
+    switch (sreq->cmd.buf[0]) {
+    case READ_6:
+    case READ_10:
+    case READ_12:
+    case READ_16:
+        return;
+    default:
+        sreq->cmd.xfer = req->qsgl.size;
+        sreq->residual = req->qsgl.size;
+        return;
+    }
+}
+
 static int virtio_scsi_handle_cmd_req_prepare(VirtIOSCSI *s, VirtIOSCSIReq *req,
                                               size_t cdb_size)
 {
@@ -884,6 +917,9 @@ static int virtio_scsi_handle_cmd_req_prepare(VirtIOSCSI *s, VirtIOSCSIReq *req,
     req->sreq = scsi_req_new(d, req->req.cmd.tag,
                              virtio_scsi_get_lun(req->req.cmd.lun),
                              req->req.cmd.cdb, cdb_size, req);
+    if (vs->clip_answers) {
+        virtio_scsi_clip_answer(req);
+    }
 
     if (req->sreq->cmd.mode != SCSI_XFER_NONE
         && (req->sreq->cmd.mode != req->mode ||
@@ -1296,6 +1332,8 @@ void virtio_scsi_common_realize(DeviceState *dev,
 {
     VirtIODevice *vdev = VIRTIO_DEVICE(dev);
     VirtIOSCSICommon *s = VIRTIO_SCSI_COMMON(dev);
+    VirtQueue *(*add_queue)(VirtIODevice *, int, VirtIOHandleOutput) =
+        s->deep_queues ? virtio_add_deep_queue : virtio_add_queue;
     int i;
 
     virtio_init(vdev, VIRTIO_ID_SCSI, sizeof(VirtIOSCSIConfig));
@@ -1321,10 +1359,10 @@ void virtio_scsi_common_realize(DeviceState *dev,
     s->sense_size = VIRTIO_SCSI_SENSE_DEFAULT_SIZE;
     s->cdb_size = VIRTIO_SCSI_CDB_DEFAULT_SIZE;
 
-    s->ctrl_vq = virtio_add_queue(vdev, s->conf.virtqueue_size, ctrl);
-    s->event_vq = virtio_add_queue(vdev, s->conf.virtqueue_size, evt);
+    s->ctrl_vq = add_queue(vdev, s->conf.virtqueue_size, ctrl);
+    s->event_vq = add_queue(vdev, s->conf.virtqueue_size, evt);
     for (i = 0; i < s->conf.num_queues; i++) {
-        s->cmd_vqs[i] = virtio_add_queue(vdev, s->conf.virtqueue_size, cmd);
+        s->cmd_vqs[i] = add_queue(vdev, s->conf.virtqueue_size, cmd);
     }
 }
 

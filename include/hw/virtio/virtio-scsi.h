@@ -75,6 +75,11 @@ struct VirtIOSCSICommon {
     VirtQueue *ctrl_vq;
     VirtQueue *event_vq;
     VirtQueue **cmd_vqs;
+
+    /* For models of other vendors' controllers; set before realize. */
+    bool deep_queues;   /* virtqueue_size may exceed VIRTQUEUE_MAX_SIZE */
+    bool exact_lun;     /* an absent LUN is a bad target, whatever else is */
+    bool clip_answers;  /* no overrun if only the allocation length is large */
 };
 
 struct VirtIOSCSIReq;
