@@ -2770,7 +2770,10 @@ static char *pci_dev_fw_name(DeviceState *dev, char *buf, int len)
         desc++;
     }
 
-    if (desc->desc) {
+    if (DEVICE_GET_CLASS(dev)->fw_name) {
+        /* For a function whose class code does not say what it is. */
+        name = DEVICE_GET_CLASS(dev)->fw_name;
+    } else if (desc->desc) {
         name = desc->fw_name;
     }
 
