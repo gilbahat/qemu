@@ -24,6 +24,7 @@ virtio_scsi_ss.add(files('virtio-scsi.c'))
 virtio_scsi_ss.add(when: 'CONFIG_VHOST_SCSI_COMMON', if_true: files('vhost-scsi-common.c'))
 
 scsi_ss.add_all(when: 'CONFIG_VIRTIO_SCSI', if_true: virtio_scsi_ss)
+scsi_ss.add(when: 'CONFIG_GCE_SCSI', if_true: files('gce-scsi.c'))
 
 specific_scsi_ss.add(when: 'CONFIG_SPAPR_VSCSI', if_true: files('spapr_vscsi.c'))
 

@@ -53,6 +53,11 @@ config VIRTIO_SCSI
     depends on VIRTIO
     select SCSI
 
+config GCE_SCSI
+    bool
+    default y
+    depends on VIRTIO_PCI && VIRTIO_SCSI
+
 config VHOST_SCSI_COMMON
     bool
     depends on VIRTIO

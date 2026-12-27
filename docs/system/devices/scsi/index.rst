@@ -7,4 +7,5 @@ storage.
 .. toctree::
    :maxdepth: 1
 
+   gce-scsi.rst
    migrate-pr.rst
